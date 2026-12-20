@@ -1,0 +1,703 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum GoalCategory {
+  PERSONAL
+  CAREER
+  EDUCATION
+  TECHNICAL
+  FINANCIAL
+  HEALTH
+  SPIRITUAL
+  RELATIONSHIPS
+}
+
+enum GoalLevel {
+  YEARLY
+  QUARTERLY
+  MONTHLY
+  WEEKLY
+}
+
+enum GoalStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  AT_RISK
+  COMPLETED
+  ARCHIVED
+}
+
+enum HabitFrequency {
+  DAILY
+  WEEKDAYS
+  WEEKENDS
+  WEEKLY
+  CUSTOM
+}
+
+enum SkillCategory {
+  PROGRAMMING
+  FRONTEND
+  BACKEND
+  DATABASE
+  API
+  SYSTEM_DESIGN
+  DEVOPS
+  CLOUD
+  AI_ENGINEERING
+  OTHER
+}
+
+enum CourseType {
+  COURSE
+  BOOK
+  CERTIFICATION
+  ROADMAP
+}
+
+enum ItemStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  PAUSED
+}
+
+enum DSADifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum ProjectStatus {
+  IDEA
+  PLANNING
+  IN_PROGRESS
+  TESTING
+  DEPLOYED
+  COMPLETED
+  ARCHIVED
+}
+
+enum ApplicationStatus {
+  SAVED
+  APPLIED
+  ASSESSMENT
+  INTERVIEWING
+  OFFER
+  REJECTED
+  WITHDRAWN
+}
+
+enum InterviewOutcome {
+  PENDING
+  PASSED
+  FAILED
+  RESCHEDULED
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  SAVINGS
+}
+
+enum JournalType {
+  DAILY
+  GRATITUDE
+  WEEKLY_REFLECTION
+  MONTHLY_REFLECTION
+  LESSON
+  ACHIEVEMENT
+  CHALLENGE
+}
+
+enum TimeCategory {
+  CODING
+  STUDYING
+  WORK
+  HEALTH
+  PERSONAL
+  ENTERTAINMENT
+  SPIRITUAL
+}
+
+enum EventType {
+  TASK
+  GOAL
+  HABIT
+  STUDY
+  PROJECT_DEADLINE
+  INTERVIEW
+  PERSONAL
+  IMPORTANT
+}
+
+enum NotificationType {
+  TASK_REMINDER
+  GOAL_DEADLINE
+  HABIT_REMINDER
+  STUDY_REMINDER
+  WEEKLY_REVIEW
+  MONTHLY_REVIEW
+  SYSTEM
+}
+
+// ============================================================
+// CORE USER & SETTINGS
+// ============================================================
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  avatarUrl    String?
+  bio          String?
+  role         String   @default("Software Engineer")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  settings            UserSettings?
+  tasks               Task[]
+  dailyReviews        DailyReview[]
+  goals               Goal[]
+  habits              Habit[]
+  habitLogs           HabitLog[]
+  skills              Skill[]
+  courses             Course[]
+  learningSessions    LearningSession[]
+  dsaProblems         DSAProblem[]
+  projects            Project[]
+  jobApplications     JobApplication[]
+  interviews          Interview[]
+  healthLogs          HealthLog[]
+  financeTransactions FinanceTransaction[]
+  budgets             Budget[]
+  spiritualLogs       SpiritualLog[]
+  journalEntries      JournalEntry[]
+  focusSessions       FocusSession[]
+  calendarEvents      CalendarEvent[]
+  notifications       Notification[]
+
+  @@index([email])
+}
+
+model UserSettings {
+  id                    String   @id @default(cuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme                 String   @default("light")
+  accentColor           String   @default("indigo")
+  currency              String   @default("INR")
+  timezone              String   @default("Asia/Kolkata")
+  dailyCodingGoalMins   Int      @default(120)
+  dailyStudyGoalMins    Int      @default(90)
+  dailySleepGoalHours   Float    @default(7.5)
+  dailyWaterGoalLiters  Float    @default(2.5)
+  monthlySavingsGoal    Float    @default(15000)
+  taskRemindersEnabled  Boolean  @default(true)
+  goalRemindersEnabled  Boolean  @default(true)
+  habitRemindersEnabled Boolean  @default(true)
+  studyRemindersEnabled Boolean  @default(true)
+  weeklyReviewReminder  Boolean  @default(true)
+  monthlyReviewReminder Boolean  @default(true)
+  spiritualTradition    String   @default("Custom")
+  updatedAt             DateTime @updatedAt
+}
+
+// ============================================================
+// DAILY PLANNER & TASKS
+// ============================================================
+
+model Task {
+  id               String     @id @default(cuid())
+  userId           String
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goalId           String?
+  goal             Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  title            String
+  description      String?
+  category         String     @default("Personal")
+  priority         Priority   @default(MEDIUM)
+  status           TaskStatus @default(TODO)
+  dueDate          DateTime?
+  scheduledStart   String?
+  scheduledEnd     String?
+  estimatedMinutes Int        @default(30)
+  actualMinutes    Int        @default(0)
+  isRecurring      Boolean    @default(false)
+  recurrenceRule   String?
+  completedAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  subtasks Subtask[]
+
+  @@index([userId, dueDate])
+  @@index([userId, status])
+  @@index([goalId])
+}
+
+model Subtask {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title     String
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+}
+
+model DailyReview {
+  id                 String   @id @default(cuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date               DateTime
+  biggestAchievement String?
+  whatWentWrong      String?
+  whatILearned       String?
+  tomorrowPriorities String?
+  rating             Int      @default(5)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+// ============================================================
+// GOALS HIERARCHY (YEARLY -> QUARTERLY -> MONTHLY -> WEEKLY)
+// ============================================================
+
+model Goal {
+  id           String       @id @default(cuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId     String?
+  parent       Goal?        @relation("GoalHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children     Goal[]       @relation("GoalHierarchy")
+  title        String
+  description  String?
+  category     GoalCategory @default(PERSONAL)
+  level        GoalLevel    @default(YEARLY)
+  status       GoalStatus   @default(NOT_STARTED)
+  priority     Priority     @default(MEDIUM)
+  progress     Int          @default(0)
+  targetDate   DateTime?
+  notes        String?
+  completedAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  milestones Milestone[]
+  tasks      Task[]
+
+  @@index([userId, level])
+  @@index([userId, category])
+  @@index([parentId])
+}
+
+model Milestone {
+  id          String    @id @default(cuid())
+  goalId      String
+  goal        Goal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title       String
+  targetDate  DateTime?
+  completed   Boolean   @default(false)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([goalId])
+}
+
+// ============================================================
+// HABIT TRACKER
+// ============================================================
+
+model Habit {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  category      String         @default("General")
+  color         String         @default("#6366f1")
+  frequency     HabitFrequency @default(DAILY)
+  customDays    String?        // e.g. "Mon,Wed,Fri"
+  targetPerWeek Int            @default(7)
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  logs HabitLog[]
+
+  @@index([userId, isActive])
+}
+
+model HabitLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habitId   String
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  date      DateTime
+  completed Boolean  @default(true)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@unique([habitId, date])
+  @@index([userId, date])
+}
+
+// ============================================================
+// CAREER, LEARNING & DEVELOPER COMMAND CENTRE
+// ============================================================
+
+model Skill {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  category        SkillCategory @default(PROGRAMMING)
+  proficiency     Int           @default(0) // 0-100
+  targetLevel     Int           @default(80)
+  hoursPracticed  Float         @default(0)
+  conceptsLearned String?
+  notes           String?
+  updatedAt       DateTime      @updatedAt
+  createdAt       DateTime      @default(now())
+
+  learningSessions LearningSession[]
+
+  @@unique([userId, name])
+  @@index([userId, category])
+}
+
+model Course {
+  id              String     @id @default(cuid())
+  userId          String
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String
+  provider        String?
+  type            CourseType @default(COURSE)
+  status          ItemStatus @default(PLANNED)
+  progress        Int        @default(0)
+  topicsCompleted Int        @default(0)
+  totalTopics     Int        @default(0)
+  url             String?
+  notes           String?
+  targetDate      DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([userId, status])
+}
+
+model LearningSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId   String?
+  skill     Skill?   @relation(fields: [skillId], references: [id], onDelete: SetNull)
+  topic     String
+  resource  String?
+  minutes   Int
+  date      DateTime @default(now())
+  notes     String?
+  isCoding  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, date])
+  @@index([skillId])
+}
+
+model DSAProblem {
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  platform      String        @default("LeetCode")
+  topic         String
+  difficulty    DSADifficulty @default(EASY)
+  link          String?
+  solved        Boolean       @default(true)
+  needsRevision Boolean       @default(false)
+  revisionCount Int           @default(0)
+  attempts      Int           @default(1)
+  timeTakenMins Int           @default(0)
+  solvedDate    DateTime      @default(now())
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([userId, solvedDate])
+  @@index([userId, difficulty])
+  @@index([userId, topic])
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  techStack   String?
+  githubUrl   String?
+  liveUrl     String?
+  status      ProjectStatus @default(PLANNING)
+  progress    Int           @default(0)
+  hoursLogged Float         @default(0)
+  targetDate  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  milestones ProjectMilestone[]
+
+  @@index([userId, status])
+}
+
+model ProjectMilestone {
+  id        String    @id @default(cuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  completed Boolean   @default(false)
+  dueDate   DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([projectId])
+}
+
+model JobApplication {
+  id            String            @id @default(cuid())
+  userId        String
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company       String
+  role          String
+  location      String?
+  salaryRange   String?
+  resumeVersion String?
+  jobUrl        String?
+  status        ApplicationStatus @default(SAVED)
+  appliedDate   DateTime?
+  networking    String?
+  notes         String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  interviews Interview[]
+
+  @@index([userId, status])
+}
+
+model Interview {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applicationId String?
+  application   JobApplication?  @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  company       String
+  round         String
+  scheduledAt   DateTime
+  isMock        Boolean          @default(false)
+  outcome       InterviewOutcome @default(PENDING)
+  feedback      String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([userId, scheduledAt])
+}
+
+// ============================================================
+// HEALTH & FITNESS
+// ============================================================
+
+model HealthLog {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date            DateTime
+  sleepHours      Float?
+  bedtime         String?
+  wakeUpTime      String?
+  workoutType     String?
+  workoutMinutes  Int      @default(0)
+  steps           Int      @default(0)
+  waterLiters     Float    @default(0)
+  energyLevel     Int?     // 1-10
+  mood            String?
+  mealNotes       String?
+  isRestDay       Boolean  @default(false)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+// ============================================================
+// FINANCIAL MANAGEMENT
+// ============================================================
+
+model FinanceTransaction {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        TransactionType
+  category    String
+  amount      Float
+  currency    String          @default("INR")
+  description String?
+  date        DateTime        @default(now())
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([userId, date])
+  @@index([userId, type])
+}
+
+model Budget {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category     String
+  monthlyLimit Float
+  month        Int
+  year         Int
+  currency     String   @default("INR")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, category, month, year])
+  @@index([userId, year, month])
+}
+
+// ============================================================
+// SPIRITUAL DEVELOPMENT
+// ============================================================
+
+model SpiritualLog {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date             DateTime
+  prayerCompleted  Boolean  @default(false)
+  prayerMinutes    Int      @default(0)
+  scriptureReading String?
+  scriptureMinutes Int      @default(0)
+  memorization     String?
+  gratitude        String?
+  reflection       String?
+  intentions       String?
+  milestone        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+// ============================================================
+// JOURNAL & PERSONAL DEVELOPMENT
+// ============================================================
+
+model JournalEntry {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         JournalType @default(DAILY)
+  title        String
+  content      String
+  mood         String?
+  tags         String?
+  date         DateTime    @default(now())
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([userId, date])
+  @@index([userId, type])
+}
+
+// ============================================================
+// TIME MANAGEMENT & FOCUS SESSIONS
+// ============================================================
+
+model FocusSession {
+  id           String       @id @default(cuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  category     TimeCategory @default(CODING)
+  durationMins Int
+  distractions Int          @default(0)
+  screenMins   Int          @default(0)
+  mode         String       @default("POMODORO") // POMODORO | DEEP_WORK | LOG
+  startedAt    DateTime     @default(now())
+  notes        String?
+  createdAt    DateTime     @default(now())
+
+  @@index([userId, startedAt])
+  @@index([userId, category])
+}
+
+// ============================================================
+// CALENDAR & NOTIFICATIONS
+// ============================================================
+
+model CalendarEvent {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  type        EventType @default(PERSONAL)
+  startAt     DateTime
+  endAt       DateTime?
+  allDay      Boolean   @default(false)
+  color       String    @default("#6366f1")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId, startAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      NotificationType @default(SYSTEM)
+  isRead    Boolean          @default(false)
+  dueAt     DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+}
